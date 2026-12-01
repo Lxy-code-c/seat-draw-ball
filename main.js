@@ -276,7 +276,11 @@ function applyAutostart(enabled) {
       fs.mkdirSync(deskDir, { recursive: true });
       const desk = path.join(deskDir, 'seat-draw.desktop');
       if (autostartEnabled) {
-        fs.writeFileSync(desk, '[Desktop Entry]\nType=Application\nName=抽取座号\nExec=' + process.execPath + '\nX-GNOME-Autostart-enabled=true\n');
+        // Exec= 里的路径必须加引号并去掉换行：安装路径带空格时自启动会静默失效，
+        // 带换行则等于往 .desktop 里注入任意键值（Exec=/bin/sh -c ...）。
+        const exe = String(process.execPath).replace(/[\r\n]/g, '');
+        const quoted = '"' + exe.replace(/"/g, '\\"') + '"';
+        fs.writeFileSync(desk, '[Desktop Entry]\nType=Application\nName=抽取座号\nExec=' + quoted + '\nX-GNOME-Autostart-enabled=true\n');
       } else {
         try { fs.unlinkSync(desk); } catch (e) {}
       }
@@ -678,7 +682,8 @@ ipcMain.on('win-lock-toggle', () => {
 // 人数直接输入（菜单输入框提交）
 ipcMain.on('menu-set-total', (e, n) => {
   const v = Number(n);
-  if (!isFinite(v)) return;
+  // 渲染层已按 1..200 校验，但主进程不能只信渲染层：越界值会让下游建池爆掉
+  if (!isFinite(v) || v < 1 || v > 200) return;
   if (ballWin && !ballWin.isDestroyed()) ballWin.webContents.send('app-action', 'set-total', Math.round(v));
 });
 
