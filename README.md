@@ -22,12 +22,12 @@ Windows 桌面悬浮小工具：一个透明圆形小球停在桌面角落，**�
 
 | 文件 | 适用系统 | 架构 |
 |---|---|---|
-| `SeatDraw-Win10-Win11-x64.exe`（抽取座号 Win10/11） | Windows 10 / 11 | x86-64 |
-| `SeatDraw-Win11-ARM64.exe`（抽取座号 Win11 ARM） | Windows 11 on ARM | ARM64 |
-| `SeatDraw-Win7-x64.exe`（抽取座号 Win7） | Windows 7 / 8 / 8.1 / 10 / 11 | x86-64 |
-| `SeatDraw-Universal-x64.exe`（抽取座号 通用版） | Windows 10 / 11（含 ARM 上的 x64 模拟） | x86-64 |
-| `SeatDraw-Teacher-x86-Setup.exe`（抽取座号 教学版） | Windows 7 / 10 / 11 32 位（教室电脑） | x86 |
-| `SeatDraw-Teacher-Portable-x86.zip`（抽取座号 教学版绿色版） | 同上，免安装解压即用 | x86 |
+| `SeatDraw-3.4.1-win-x64.zip` | Windows 7 / 8 / 8.1 / 10 / 11 | x86-64 |
+| `SeatDraw-3.4.1-win-arm64.zip` | Windows 11 on ARM | ARM64 |
+
+**解压即用**：两个包都是免安装文件夹版，解压后双击里面的 `SeatDraw.exe` 即可，不写注册表、不装服务。数据（人数、已抽记录、位置）存在 `%APPDATA%\seat-draw-widget`，删掉这个文件夹就等于恢复出厂。
+
+> 早期 v3.3 的单文件 exe（warp 打包）和 32 位 NSIS 安装包不再提供——warp 与 NSIS 只能在 Windows 上跑，本仓库现在只用 Linux/macOS 就能打出完整的 Windows 包，流程写死进 `build/build-win.sh`，谁都能复现。
 
 ## 使用方法
 
@@ -45,11 +45,14 @@ Windows 桌面悬浮小工具：一个透明圆形小球停在桌面角落，**�
 - `hasShadow: false` 关闭系统阴影；Windows 下加 `disable-direct-composition` 保证 `setShape` 圆形裁剪生效
 - CSS 层不使用任何外部 `box-shadow`，球外零投影
 - 数据保存在 `localStorage`（键 `seat-draw-ball-v1`）：人数、已抽记录、位置、锁定、置顶、自启状态
-- 打包：Windows x64 / ARM64 使用 [warp](https://github.com/electron/warp) 单文件打包；32 位教学版使用 NSIS 安装包 + PowerShell 自检补丁脚本
+- 运行时：Electron 22.3.27（Electron 22 是最后一个支持 Win7/8 的大版本），x64 与 ARM64 两套
 
 ## 目录结构
 
 ```
+build/build-win.sh 在 Linux/macOS 上打 Windows 包（下载运行时→校验 SHA256→组装→改图标版本→zip）
+build/patch-pe.mjs 纯 JS 改 PE 资源（图标 + 版本信息），不需要 wine
+build/icon.ico     应用图标（16–256 共 7 档）
 main.js            主进程：窗口创建、IPC、位置/锁定/自启、菜单
 index.html         小球界面（透明圆形）
 menu.html          右键菜单界面
@@ -59,6 +62,11 @@ package.json       应用元信息与入口
 ```
 
 ## 版本记录
+
+### v3.4.1（2026-12）
+- 补上 Windows 免安装包：x64 与 ARM64，解压即用（v3.4 此前只有源码）
+- 新增 `build/build-win.sh` + `build/patch-pe.mjs`：在 Linux/macOS 上完成 Windows 打包，运行时包 SHA256 强制核对
+- 应用图标与版本信息改为可复现写入（此前依赖 Windows 上的 warp/NSIS 工具链）
 
 ### v3.4（2026-11）
 - **人数可直接输入**：菜单人数处点击即变为输入框，回车提交，范围 1–200，越界自动回退
@@ -84,3 +92,15 @@ package.json       应用元信息与入口
 
 - 程序不联网、不收集任何数据，全部状态仅保存在本机
 - 仅提供 Windows 版本
+
+## 自己打包（Linux / macOS 即可，不需要 Windows）
+
+```bash
+# 需要 node / curl / unzip / zip / sha256sum
+./build/build-win.sh          # 两个架构
+./build/build-win.sh x64      # 只要 x64
+```
+
+脚本会：从镜像下载 Electron 22.3.27 运行时 → **核对官方 SHASUMS256.txt** → 解包 → 把 6 个应用文件放进 `resources/app` → 重命名 `electron.exe` 为 `SeatDraw.exe` → 用 `resedit` 写入图标与版本信息 → 打成 `dist/SeatDraw-<版本>-win-<架构>.zip`。
+
+`resedit` 只是构建期依赖（`npm install --no-save`），不会进仓库，运行时零第三方依赖。

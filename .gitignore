@@ -2,3 +2,5 @@
 *.zip
 *.dmg
 node_modules/
+dist/
+build/.work/
