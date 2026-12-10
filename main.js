@@ -174,7 +174,7 @@ function clampPosToDisplay(x, y) {
 }
 
 // ---------- 启动打点 ----------
-log('=== 抽取座号启动(小球版 v3.3) ===');
+log('=== 抽取座号启动(小球版 v' + app.getVersion() + ') ===');
 log('platform=' + process.platform + ' arch=' + process.arch);
 log('transparent-shadow: hasShadow=false, setShape=72段, DComp=' + (process.platform === 'win32' ? 'off(禁用)' : 'n/a'));
 log('electron=' + process.versions.electron + ' chrome=' + process.versions.chrome + ' node=' + process.versions.node);
@@ -508,7 +508,15 @@ function createBallWindow() {
     }
     setTimeout(() => { if (ballWin && !ballWin.isDestroyed()) ballWin.webContents.reload(); }, 600);
   });
-  ballWin.webContents.on('console-message', (event, level, message, line, sourceId) => {
+  // Electron 32 起 'console-message' 回调整体换成事件对象，旧版本仍是 (event, level, message, line, sourceId)。
+  // 一套代码要同时打教学版(22)和新版(45)，所以按参数形态取字段，别写死任何一种。
+  ballWin.webContents.on('console-message', function (a, b, c, d, e) {
+    var level, message, line, sourceId;
+    if (b && typeof b === 'object') {
+      level = b.level; message = b.message; line = b.lineNumber; sourceId = b.sourceId;
+    } else {
+      level = b; message = c; line = d; sourceId = e;
+    }
     log('球窗口 page-console[' + level + '] ' + message + ' (' + (sourceId || '') + ':' + line + ')');
   });
   ballWin.webContents.on('preload-error', (event, preloadPath, error) => {

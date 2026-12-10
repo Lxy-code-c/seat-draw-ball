@@ -1,9 +1,9 @@
 // 在 Linux/macOS 上给 Windows exe 写入图标与版本信息（纯 JS，不需要 wine）。
-// 用法：node patch-pe.mjs <exe> <icon.ico> <版本，如 3.4.1>
+// 用法：node patch-pe.mjs <exe> <icon.ico> <版本，如 3.4.1> [FileDescription]
 import { NtExecutable, NtExecutableResource, Resource, Data } from 'resedit';
 import fs from 'node:fs';
 
-const [exePath, icoPath, ver = '0.0.0'] = process.argv.slice(2);
+const [exePath, icoPath, ver = '0.0.0', desc = 'Seat Draw Widget (抽取座号)'] = process.argv.slice(2);
 if (!exePath || !icoPath) {
   console.error('用法: node patch-pe.mjs <exe> <icon.ico> [版本]');
   process.exit(2);
@@ -13,7 +13,7 @@ const parts = ver.split('.').map((n) => parseInt(n, 10) || 0);
 const exe = NtExecutable.from(fs.readFileSync(exePath), { ignoreCert: true });
 const res = NtExecutableResource.from(exe);
 
-// Electron 自带一张版本信息表，不去掉的话资源管理器会显示 "Electron 22.3.27"
+// Electron 自带一张版本信息表，不去掉的话资源管理器会显示 "Electron <版本>"
 res.entries = res.entries.filter((e) => e.type !== 16);
 
 const icons = Data.IconFile.from(fs.readFileSync(icoPath)).icons;
@@ -31,7 +31,7 @@ vi.setStringValues(
   { lang: 1033, codepage: 1200 },
   {
     CompanyName: 'Lxy-code-c',
-    FileDescription: 'Seat Draw Widget (抽取座号)',
+    FileDescription: desc,
     FileVersion: ver,
     InternalName: 'SeatDraw',
     LegalCopyright: 'MIT License',

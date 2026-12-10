@@ -1,23 +1,32 @@
 #!/usr/bin/env bash
 # 在 Linux / macOS 上把源码打成 Windows 免安装包（不需要 Windows、不需要 wine）。
 #
-#   ./build/build-win.sh            # 两个架构都打
-#   ./build/build-win.sh x64        # 只打 x64
-#   ./build/build-win.sh arm64      # 只打 arm64
+#   ./build/build-win.sh                      # 新版(Win10/11) 两个架构都打
+#   ./build/build-win.sh x64                  # 只打 x64
+#   EDITION=legacy ./build/build-win.sh x64   # 教学版(Win7 SP1/8.1/10/11)
+#   EDITION=all    ./build/build-win.sh       # 两条线一起打
 #
-# 产物：dist/SeatDraw-<版本>-win-<架构>.zip（解压即用，内含 SeatDraw.exe）
+# 两条产品线，代码同一份，只换 Electron 运行时：
+#   新版   Electron 45 —— 支持 Win10 1809+ / Win11，Chromium 与安全补丁跟得上
+#   教学版 Electron 22 —— 最后一个支持 Win7/8 的大版本，同时兼容 Win10/11；
+#                        给还在跑 Win7 的机房、教学演示用（Chromium 108，已 EOL）
+#
+# 产物：
+#   dist/SeatDraw-<版本>-win-<架构>.zip           新版
+#   dist/SeatDraw-<版本>-legacy-win7-<架构>.zip   教学版
 #
 # 可选环境变量：
-#   ELECTRON_VERSION  默认 22.3.27（Electron 22 是最后一个支持 Win7/8 的大版本）
+#   EDITION           modern(默认) | legacy | all
+#   ELECTRON_VERSION  覆盖 Electron 版本（默认 modern=45.7.0，legacy=22.3.27）
 #   ELECTRON_MIRROR   默认 npmmirror；官方源为 https://github.com/electron/electron/releases/download/v
 #
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 VER="$(node -p "require('./package.json').version")"
-EV="${ELECTRON_VERSION:-22.3.27}"
 MIRROR="${ELECTRON_MIRROR:-https://registry.npmmirror.com/-/binary/electron}"
 TARGET="${1:-both}"
+EDITION="${EDITION:-modern}"
 
 APP_FILES=(main.js index.html menu.html preload.js preload-menu.js package.json)
 WORK="build/.work"
@@ -35,19 +44,19 @@ fi
 mkdir -p "$WORK" "$DIST"
 
 fetch_electron() {
-  local arch="$1" name="electron-v${EV}-win32-${1}.zip"
+  local ev="$1" arch="$2" name="electron-v${1}-win32-${2}.zip"
   local zip="$WORK/$name"
   if [ ! -f "$zip" ]; then
     echo "==> 下载 $name" >&2
-    curl -fsSL -o "$zip.part" "$MIRROR/$EV/$name"
+    curl -fsSL -o "$zip.part" "$MIRROR/$ev/$name"
     mv "$zip.part" "$zip"
   fi
   # Electron 每个版本都发布 SHASUMS256.txt，先核对再用，防止镜像被投毒
-  if [ ! -f "$WORK/SHASUMS256.txt" ]; then
-    curl -fsSL -o "$WORK/SHASUMS256.txt" "$MIRROR/$EV/SHASUMS256.txt"
+  if [ ! -f "$WORK/SHASUMS256-$ev.txt" ]; then
+    curl -fsSL -o "$WORK/SHASUMS256-$ev.txt" "$MIRROR/$ev/SHASUMS256.txt"
   fi
   local want
-  want="$(grep -E " \*?$name\$" "$WORK/SHASUMS256.txt" | awk '{print $1}')"
+  want="$(grep -E " \*?$name\$" "$WORK/SHASUMS256-$ev.txt" | awk '{print $1}')"
   [ -n "$want" ] || { echo "SHASUMS256.txt 里找不到 $name" >&2; exit 1; }
   local got; got="$(sha256sum "$zip" | awk '{print $1}')"
   if [ "$want" != "$got" ]; then
@@ -58,31 +67,47 @@ fetch_electron() {
   echo "$zip"
 }
 
-build_one() {
-  local arch="$1" zip dir out
-  zip="$(fetch_electron "$arch")"
-  dir="$WORK/SeatDraw-win-$arch"
+build_edition() {
+  local ed="$1" arch="$2" ev desc suffix
+  if [ "$ed" = legacy ]; then
+    ev="${ELECTRON_VERSION:-22.3.27}"; desc='Seat Draw Widget (抽取座号 · 教学版 Win7/8/10)'; suffix='legacy-win7'
+  else
+    ev="${ELECTRON_VERSION:-45.7.0}";    desc='Seat Draw Widget (抽取座号)'; suffix='win'
+  fi
+  local zip dir out
+  zip="$(fetch_electron "$ev" "$arch")"
+  dir="$WORK/SeatDraw-$ed-win-$arch"
   rm -rf "$dir"; mkdir -p "$dir"
-  echo "==> 组装 $arch" >&2
+  echo "==> 组装 $ed / $arch (Electron $ev)" >&2
   unzip -q "$zip" -d "$dir"
   rm -f "$dir/resources/default_app.asar"
   mkdir -p "$dir/resources/app"
   ( cd . && cp "${APP_FILES[@]}" "$dir/resources/app/" )
   mv "$dir/electron.exe" "$dir/SeatDraw.exe"
-  node build/patch-pe.mjs "$dir/SeatDraw.exe" build/icon.ico "$VER"
+  node build/patch-pe.mjs "$dir/SeatDraw.exe" build/icon.ico "$VER" "$desc"
 
-  out="$DIST/SeatDraw-$VER-win-$arch.zip"
+  out="$DIST/SeatDraw-$VER-$suffix-$arch.zip"
   rm -f "$out"
   ( cd "$dir" && zip -q -r -9 "../../../$out" . )
   echo "==> $out  ($(du -h "$out" | awk '{print $1}'))" >&2
   sha256sum "$out" | awk '{print "    sha256 " $1}' >&2
 }
 
-case "$TARGET" in
-  x64)   build_one x64 ;;
-  arm64) build_one arm64 ;;
-  both)  build_one x64; build_one arm64 ;;
-  *) echo "用法: $0 [x64|arm64|both]" >&2; exit 2 ;;
+run_target() {
+  case "$TARGET" in
+    x64)   build_edition "$1" x64 ;;
+    arm64) build_edition "$1" arm64 ;;
+    both)  build_edition "$1" x64; build_edition "$1" arm64 ;;
+    *) echo "用法: $0 [x64|arm64|both]" >&2; exit 2 ;;
+  esac
+}
+
+case "$EDITION" in
+  modern) run_target modern ;;
+  legacy) run_target legacy ;;
+  # 教学版只出 x64：Win7/8 没有 ARM64 版本，Win10 ARM64 用新版即可
+  all)    run_target modern; build_edition legacy x64 ;;
+  *) echo "EDITION 只能是 modern / legacy / all" >&2; exit 2 ;;
 esac
 
 echo "完成。产物在 $DIST/"

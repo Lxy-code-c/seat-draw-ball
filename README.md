@@ -18,12 +18,19 @@ Windows 桌面悬浮小工具：一个透明圆形小球停在桌面角落，**�
 
 ## 版本与下载
 
-二进制产物在 [Releases](../../releases) 页面（单文件较大，不走仓库本体）：
+二进制产物在 [Releases](../../releases) 页面（单文件较大，不走仓库本体）。**同一份代码，两个运行时**：
 
-| 文件 | 适用系统 | 架构 |
-|---|---|---|
-| `SeatDraw-3.4.1-win-x64.zip` | Windows 7 / 8 / 8.1 / 10 / 11 | x86-64 |
-| `SeatDraw-3.4.1-win-arm64.zip` | Windows 11 on ARM | ARM64 |
+| 文件 | 产品线 | 适用系统 | 架构 | Electron |
+|---|---|---|---|---|
+| `SeatDraw-3.5.0-win-x64.zip` | 新版 | Windows 10 1809+ / 11 | x86-64 | 45.7.0（Chromium 156） |
+| `SeatDraw-3.5.0-win-arm64.zip` | 新版 | Windows 11 on ARM | ARM64 | 45.7.0（Chromium 156） |
+| `SeatDraw-3.5.0-legacy-win7-x64.zip` | 教学版 | Windows 7 SP1 / 8.1 / 10 / 11 | x86-64 | 22.3.27（Chromium 108） |
+
+**怎么选**
+
+- 自己电脑是 Win10/11：用**新版**。Chromium 跟得上安全补丁，没装 SP1 的老 Win10 也能跑。
+- 学校机房、教学演示，机器还是 Win7/8：用**教学版**。它同时兼容 Win10/11，所以一台机器一个包就够，不用按班分版本。
+- 教学版内核停留在 Chromium 108（2023 年 EOL），只建议在脱网或内网机器上用；联网机器优先新版。
 
 **解压即用**：两个包都是免安装文件夹版，解压后双击里面的 `SeatDraw.exe` 即可，不写注册表、不装服务。数据（人数、已抽记录、位置）存在 `%APPDATA%\seat-draw-widget`，删掉这个文件夹就等于恢复出厂。
 
@@ -31,7 +38,7 @@ Windows 桌面悬浮小工具：一个透明圆形小球停在桌面角落，**�
 
 ## 使用方法
 
-1. 下载对应系统的 `.exe`（教学版为安装包或绿色压缩包）
+1. 下载对应系统的 zip，解压后双击 `SeatDraw.exe`
 2. 双击运行。首次运行 Windows 可能提示"SmartScreen 已阻止"，点 **更多信息 → 仍要运行**
 3. 小球出现在屏幕角落：
    - **单击小球**：抽取一个座号
@@ -62,6 +69,13 @@ package.json       应用元信息与入口
 ```
 
 ## 版本记录
+
+### v3.5.0（2026-12）
+- **拆成两条产品线**：新版（Electron 45.7.0，Win10 1809+/11）与教学版（Electron 22.3.27，Win7 SP1/8.1/10/11），同一份代码，只换运行时
+- 教学版保留 `SeatDraw-<版本>-legacy-win7-x64.zip` 命名，方便机房按「老机器」分发；Win7/8 没有 ARM64，故教学版只出 x64
+- `build/build-win.sh` 增加 `EDITION=modern|legacy|all`；两条线的运行时包分别核对各自的 `SHASUMS256.txt`
+- 修 `console-message` 回调：Electron 32 起改为事件对象，旧版仍是位置参数，一套代码按参数形态兼容两种签名
+- 启动日志里的版本号改为读 `package.json`（此前写死 v3.3）
 
 ### v3.4.1（2026-12）
 - 补上 Windows 免安装包：x64 与 ARM64，解压即用（v3.4 此前只有源码）
@@ -97,10 +111,12 @@ package.json       应用元信息与入口
 
 ```bash
 # 需要 node / curl / unzip / zip / sha256sum
-./build/build-win.sh          # 两个架构
-./build/build-win.sh x64      # 只要 x64
+./build/build-win.sh                     # 新版（Win10/11），两个架构
+./build/build-win.sh x64                 # 新版，只要 x64
+EDITION=legacy ./build/build-win.sh x64  # 教学版（Win7/8/10）
+EDITION=all    ./build/build-win.sh x64  # 两条线一起打
 ```
 
-脚本会：从镜像下载 Electron 22.3.27 运行时 → **核对官方 SHASUMS256.txt** → 解包 → 把 6 个应用文件放进 `resources/app` → 重命名 `electron.exe` 为 `SeatDraw.exe` → 用 `resedit` 写入图标与版本信息 → 打成 `dist/SeatDraw-<版本>-win-<架构>.zip`。
+脚本会：从镜像下载对应版本 Electron 运行时（新版 45.7.0 / 教学版 22.3.27）→ **核对官方 SHASUMS256.txt** → 解包 → 把 6 个应用文件放进 `resources/app` → 重命名 `electron.exe` 为 `SeatDraw.exe` → 用 `resedit` 写入图标与版本信息 → 打成 `dist/SeatDraw-<版本>-win-<架构>.zip`。
 
 `resedit` 只是构建期依赖（`npm install --no-save`），不会进仓库，运行时零第三方依赖。
