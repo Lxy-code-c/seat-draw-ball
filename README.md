@@ -25,8 +25,10 @@ Windows 桌面悬浮小工具：一个透明圆形小球停在桌面角落，**�
 |---|---|---|---|---|
 | `SeatDraw-3.6.0-win-x64.zip` | 新版 | Windows 10 1809+ / 11 | x86-64 | 45.7.0（Chromium 156） |
 | `SeatDraw-3.5.0-win-x64.zip` | 新版（上一版） | Windows 10 1809+ / 11 | x86-64 | 45.7.0（Chromium 156） |
-| `SeatDraw-3.5.0-win-arm64.zip` | 新版 | Windows 11 on ARM | ARM64 | 45.7.0（Chromium 156） |
-| `SeatDraw-3.5.0-legacy-win7-x64.zip` | 教学版 | Windows 7 SP1 / 8.1 / 10 / 11 | x86-64 | 22.3.27（Chromium 108） |
+| `SeatDraw-3.5.0-win-arm64.zip` | 新版（上一版） | Windows 11 on ARM | ARM64 | 45.7.0（Chromium 156） |
+| `SeatDraw-3.5.0-legacy-win7-x64.zip` | 教学版（上一版） | Windows 7 SP1 / 8.1 / 10 / 11 | x86-64 | 22.3.27（Chromium 108） |
+
+> v3.6.0 本轮只打了 **x64 新版**（ARM64 与教学版仍沿用 3.5.0 的包，功能差一个「撤回上一抽」；要新版就 `EDITION=all ./build/build-win.sh`）。
 
 **怎么选**
 
