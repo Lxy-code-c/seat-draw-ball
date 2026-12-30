@@ -1,6 +1,11 @@
 {
   "name": "seat-draw-widget",
-  "version": "3.5.0",
+  "version": "3.6.0",
   "description": "抽取座号 桌面悬浮小工具",
-  "main": "main.js"
+  "main": "main.js",
+  "scripts": {
+    "test": "node tests/pool.test.js",
+    "test:e2e": "node tests/e2e-draw.mjs",
+    "sync-pool": "node build/sync-pool.mjs"
+  }
 }

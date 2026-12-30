@@ -62,6 +62,7 @@ body {
   overflow-y:auto; word-break:break-all; line-height:1.6;
 }
 .history b { color:#ffe9a8; font-weight:bold; }
+.item .sub { font-size:11px; color:rgba(246,241,221,0.5); }
 </style>
 </head>
 <body>
@@ -79,6 +80,7 @@ body {
   <div class="item" id="pinItem"><span>置顶悬浮</span><span class="dot on" id="pinDot"></span></div>
   <div class="item" id="lockItem"><span>锁定位置</span><span class="dot" id="lockDot"></span></div>
   <div class="item" id="autoItem"><span>开机自启</span><span class="dot on" id="autoDot"></span></div>
+  <div class="item" id="undoItem"><span>撤回上一抽</span><span class="sub" id="undoSub"></span></div>
   <div class="item" id="resetItem">重置（清空记录）</div>
   <div class="item danger" id="quitItem">退出</div>
   <div class="line"></div>
@@ -95,6 +97,7 @@ body {
   const pinDot = document.getElementById('pinDot');
   const lockDot = document.getElementById('lockDot');
   const autoDot = document.getElementById('autoDot');
+  const undoSub = document.getElementById('undoSub');
   let pin = true;
   let locked = false;
   let autoStart = true;
@@ -102,6 +105,7 @@ body {
   let curTotal = 0;
 
   function send(a) { if (window.appMenu) window.appMenu.action(a); }
+
   function setHint(t) { hintEl.textContent = t || ''; }
 
   // 内联二次确认：第一次点只提示，3 秒内再点同一项才真正执行。
@@ -130,6 +134,14 @@ body {
     if (drawnCount > 0) guarded('dec', () => send('dec'), '调整人数会清空已抽记录');
     else send('dec');
   });
+  // v3.6：撤回上一抽（没有记录时按一下给提示，不发空动作）
+  document.getElementById('undoItem').addEventListener('click', () => {
+    if (drawnCount === 0) { setHint('还没有可撤回的记录'); return; }
+    send('undo');
+    setHint('已撤回上一抽，号码已放回池子');
+    setTimeout(() => { if (hintEl.textContent.indexOf('已撤回') === 0) setHint(''); }, 2000);
+  });
+
   document.getElementById('resetItem').addEventListener('click', (e) => {
     e.stopPropagation();
     if (drawnCount > 0) guarded('reset', () => send('reset'), '重置会清空 ' + drawnCount + ' 条记录');
@@ -214,8 +226,13 @@ body {
       }
       if (d && d.remain !== undefined) {
         drawnCount = (d.drawn && d.drawn.length) || 0;
-        historyEl.innerHTML = '剩余 <b>' + d.remain + '</b> 个<br>' +
-          (drawnCount ? '已抽：' + d.drawn.join('、') : '暂无记录');
+        const recent = drawnCount ? d.drawn.slice(-8) : [];
+        const more = drawnCount > 8 ? ' …（还有 ' + (drawnCount - 8) + ' 个）' : '';
+        historyEl.innerHTML = '剩余 <b>' + d.remain + '</b> 个 · 已抽 <b>' + drawnCount + '</b> 个<br>' +
+          (drawnCount
+            ? '最近（按顺序）：' + recent.join('、') + more + '<br>上一抽：<b>' + d.drawn[drawnCount - 1] + '</b>'
+            : '暂无记录');
+        undoSub.textContent = drawnCount ? '上一抽 ' + d.drawn[drawnCount - 1] : '暂无';
       }
       if (d && d.pin !== undefined) {
         pin = !!d.pin;

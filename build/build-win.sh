@@ -28,7 +28,7 @@ MIRROR="${ELECTRON_MIRROR:-https://registry.npmmirror.com/-/binary/electron}"
 TARGET="${1:-both}"
 EDITION="${EDITION:-modern}"
 
-APP_FILES=(main.js index.html menu.html preload.js preload-menu.js package.json)
+APP_FILES=(main.js index.html menu.html preload.js preload-menu.js package.json pool.js)
 WORK="build/.work"
 DIST="dist"
 
